@@ -1,0 +1,37 @@
+# Fixed project name: keeps using the existing volumes even though the folder was renamed from TravelPlannerAgent.
+name: travelplanneragent
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: travelplanner-postgres
+    environment:
+      POSTGRES_DB: travelplanner
+      POSTGRES_USER: travelplanner
+      # Local development only. Override with an env var or .env file; never reuse in a real environment.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-travelplanner_dev}
+    ports:
+      # 5433 on the host avoids clashing with a locally installed Postgres on 5432.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U travelplanner -d travelplanner"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Local telemetry viewer (traces, metrics, structured logs). UI: http://localhost:18888, OTLP gRPC: localhost:4317.
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6
+    container_name: travelplanner-dashboard
+    environment:
+      # No login, so the ports are bound to localhost only.
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports:
+      - "127.0.0.1:18888:18888"
+      - "127.0.0.1:4317:18889"
+
+volumes:
+  postgres-data:

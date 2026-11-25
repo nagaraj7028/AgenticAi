@@ -1,0 +1,18 @@
+{
+  "name": "travel-planner-agent",
+  "private": true,
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "dev:api": "dotnet watch run --project server/TravelPlanner.Api --launch-profile http",
+    "dev:all": "concurrently -n api,web -c blue,green \"npm run dev:api\" \"npm run dev -w apps/web\"",
+    "build": "dotnet build TravelPlanner.slnx && npm run build -w apps/web",
+    "test": "dotnet test tests/TravelPlanner.Api.Tests -c Release",
+    "eval": "dotnet test tests/TravelPlanner.Api.Tests -c Release -e RUN_LIVE_TESTS=1 --filter Category=Eval --logger \"console;verbosity=detailed\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.6"
+  }
+}
