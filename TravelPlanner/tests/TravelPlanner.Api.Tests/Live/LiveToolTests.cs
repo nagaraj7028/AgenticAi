@@ -70,6 +70,26 @@ public sealed class LiveToolTests(ITestOutputHelper output) : IDisposable
     }
 
     [LiveFact]
+    public async Task Hotels_come_from_openstreetmap()
+    {
+        // Public Overpass servers can take longer than the tool waits; the lookup continues in the background, so poll.
+        var tool = _services.GetRequiredService<HotelTool>();
+        var result = await tool.SearchHotels("Jaipur");
+        for (var i = 0; i < 12 && result.Note.Contains("slow to respond", StringComparison.Ordinal); i++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10));
+            result = await tool.SearchHotels("Jaipur");
+        }
+
+        Log(result);
+
+        Assert.DoesNotContain("demo", result.Note, StringComparison.OrdinalIgnoreCase);
+        Assert.NotEmpty(result.Hotels);
+        Assert.All(result.Hotels, h => Assert.Null(h.Rating));
+        Assert.All(result.Hotels, h => Assert.True(h.PricePerNight > 0));
+    }
+
+    [LiveFact]
     public async Task Geocoding_rejects_regions_and_finds_towns()
     {
         var geocoding = _services.GetRequiredService<GeocodingService>();

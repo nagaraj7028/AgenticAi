@@ -29,6 +29,13 @@ public static class TestTools
     public static CurrencyTool Currency(FakeHttpMessageHandler http) =>
         new(new FakeHttpClientFactory(http), new MemoryCache(new MemoryCacheOptions()), NullLogger<CurrencyTool>.Instance);
 
+    public static HotelTool Hotels(FakeHttpMessageHandler http, TimeProvider? clock = null) =>
+        Hotels(new FakeHttpClientFactory(http), Currency(http), clock);
+
+    public static HotelTool Hotels(IHttpClientFactory factory, CurrencyTool currency, TimeProvider? clock = null) =>
+        new(new GeocodingService(factory, new MemoryCache(new MemoryCacheOptions())), factory,
+            new MemoryCache(new MemoryCacheOptions()), currency, clock ?? Clock(), NullLogger<HotelTool>.Instance);
+
     public static TravelTools All(FakeHttpMessageHandler http, TestKnowledge? knowledge = null)
     {
         var factory = new FakeHttpClientFactory(http);
@@ -40,7 +47,7 @@ public static class TestTools
             new WeatherTool(geocoding, factory, Clock(), NullLogger<WeatherTool>.Instance),
             new AttractionsTool(geocoding, factory, NullLogger<AttractionsTool>.Instance),
             currency,
-            new HotelTool(currency),
+            new HotelTool(geocoding, factory, cache, currency, Clock(), NullLogger<HotelTool>.Instance),
             new FlightTool(currency, Clock()),
             (knowledge ?? new TestKnowledge()).Search);
     }

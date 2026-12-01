@@ -99,6 +99,16 @@ export default function ItineraryView({ itinerary }: { itinerary: Itinerary }) {
         </section>
       )}
 
+      {itinerary.toolCalls.some((call) => call.name === 'SearchHotels') && (
+        <p className="attribution">
+          Hotel names come from{' '}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+            © OpenStreetMap contributors
+          </a>{' '}
+          (ODbL) when available, otherwise from demo data. Hotel prices are estimates, not live rates or availability.
+        </p>
+      )}
+
       <details className="tool-trace">
         <summary>How this plan was made ({describeTrace(itinerary)})</summary>
         {itinerary.agentSteps?.length > 0 ? (

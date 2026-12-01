@@ -4,7 +4,7 @@
 
 Planning a trip means combining places to visit, transport, accommodation, weather, budget and personal preferences. This project brings those tasks together: enter your trip details, and AI agents research options, draft a day-by-day itinerary and review it.
 
-> **Scope:** This is a learning prototype with production-oriented patterns, not a production-ready booking service. Hotels and flights are generated **demo data**; weather, attractions, exchange rates and travel guides come from external sources.
+> **Scope:** This is a learning prototype with production-oriented patterns, not a production-ready booking service. Hotel names and locations come from OpenStreetMap, but hotel prices are **estimates**; flights are generated **demo data**. Weather, attractions, exchange rates and travel guides come from external sources. Nothing is booked or paid for.
 
 ## What users can do
 
@@ -36,7 +36,7 @@ An **agent** here is a language model given a role, instructions and access to s
 flowchart TD
     U[Trip details + remembered preferences] --> O[C# orchestrator]
     O --> R[Researcher: places, guides, weather]
-    O --> L[Logistics: demo hotels and flights]
+    O --> L[Logistics: OpenStreetMap hotels, demo flights]
     R --> G[Check briefs against tool results]
     L --> G
     G --> W[Writer: structured itinerary]
@@ -100,7 +100,16 @@ Implementation: [Conversations/](server/TravelPlanner.Api/Conversations/) and [M
 | **Data** | PostgreSQL 17, EF Core and pgvector. Stores conversations, memories, trips and guide vectors. Without a connection string, storage is in-memory and lost on restart. |
 | **Monitoring** | OpenTelemetry exports traces, metrics and logs to an OTLP backend such as the local Aspire dashboard. Prompt/reply content capture is disabled by default. |
 
-**External tools:** Open-Meteo supplies geocoding and forecasts, Wikipedia supplies nearby attractions, and Frankfurter supplies exchange rates. Hotels and flights use deterministic demo generators. The application does not make bookings or payments.
+**External tools:** Open-Meteo supplies geocoding and forecasts, Wikipedia supplies nearby attractions, and Frankfurter supplies exchange rates. Flights use a deterministic demo generator. The application does not make bookings or payments.
+
+**Hotels from OpenStreetMap:** no free public API offers live hotel prices or booking (Amadeus closed its free self-service API in July 2026), so the hotel tool combines open data with estimates:
+
+- **Real hotels:** the tool queries the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) for hotels, guest houses and hostels within 5 km of the destination. It picks up to six, nearest first, spread across budget, mid-range and luxury tiers. The tier comes from the OSM `tourism` type and `stars` tag.
+- **Estimated prices:** OpenStreetMap has no prices or availability, so each hotel gets a stable estimated price for its tier. The Logistics agent's grounding check still verifies that the chosen hotel and price match what the tool returned.
+- **Slow public servers:** the shared Overpass servers often take 10 to 40 seconds or briefly fail. The tool tries two public instances, waits at most 20 seconds, and otherwise returns clearly labelled demo hotels while the lookup finishes in the background. Results are cached per city for 24 hours (failures for 15 minutes), so the next request uses real hotels without waiting. Only the destination's coordinates are sent, never user data.
+- **Fallback:** if a city isn't recognised or OpenStreetMap has no hotels there, the tool returns demo hotels and its note says why.
+
+To use live hotel rates instead, the same tool contract could be backed by a commercial hotel API with a sandbox.
 
 Browse the [frontend](apps/web/src/), [backend](server/TravelPlanner.Api/) and [tests](tests/TravelPlanner.Api.Tests/). API details are available at `/openapi/v1.json` in Development.
 
@@ -182,6 +191,7 @@ Press `Ctrl+C` in the terminal. For Option B, also run `docker compose down`. Yo
 | Model errors such as 404 or "model not found" | Check that the model names in [appsettings.json](server/TravelPlanner.Api/appsettings.json) are available to your API key. |
 | Requests fail with 429 | You have hit the API rate limit or your Gemini quota. Wait a minute and try again. |
 | Port 3000, 5173 or 5433 is already in use | Stop the other program using that port. |
+| The plan uses demo hotels such as "Jaipur Backpackers Hostel" | The public OpenStreetMap servers were slow or down. Plan the trip again after a minute; real hotels are used once the background lookup finishes. |
 
 Model names, retrieval settings and limits are configured in [appsettings.json](server/TravelPlanner.Api/appsettings.json). The token prices there are placeholders, so estimated costs are approximate.
 
@@ -200,11 +210,11 @@ Tests cover tools, agent handoffs, correction, retrieval, citations, memory and 
 ## Important limitations
 
 - **No real authentication:** the browser supplies an anonymous `X-User-Id`. Owner-filtered storage is not a substitute for verified identity.
-- **No correctness guarantee:** generated schedules, guide-based advice and activity estimates still need human review. Demo hotel/flight prices are not real availability; forecasts cover only the provider's near-term window.
+- **No correctness guarantee:** generated schedules, guide-based advice and activity estimates still need human review. Hotel prices are estimates and flights are demo data, so neither reflects real rates or availability. OpenStreetMap data can be incomplete or out of date. Forecasts cover only the provider's near-term window.
 - **Partial safety and privacy protection:** personal-data detection is pattern-based. The model-based chat safety check allows messages through if classification fails; other layers remain active. Avoid entering sensitive information.
 - **Prototype operations:** ingestion and memory jobs use in-memory queues; rate limits are per-IP and per-instance. Production needs authenticated access, durable processing and deployment hardening.
 - **Data controls:** users can delete memories, trips or all their stored user data. Inactive conversations expire after 90 days by default.
 
 ## Sources and attribution
 
-Travel guides come from [Wikivoyage](https://en.wikivoyage.org/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); itinerary sources link to guide sections. Other data providers: [Wikipedia](https://www.wikipedia.org/), [Open-Meteo](https://open-meteo.com/) and [Frankfurter](https://www.frankfurter.app/).
+Travel guides come from [Wikivoyage](https://en.wikivoyage.org/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); itinerary sources link to guide sections. Hotel names and locations are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL; itineraries show this attribution when the hotel tool is used. Other data providers: [Wikipedia](https://www.wikipedia.org/), [Open-Meteo](https://open-meteo.com/) and [Frankfurter](https://www.frankfurter.app/).

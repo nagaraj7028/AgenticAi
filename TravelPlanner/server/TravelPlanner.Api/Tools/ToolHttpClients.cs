@@ -8,6 +8,7 @@ public static class ToolHttpClients
     public const string Weather = "open-meteo-forecast";
     public const string Wikipedia = "wikipedia";
     public const string Currency = "frankfurter";
+    public const string Overpass = "openstreetmap-overpass";
 
     public static IServiceCollection AddTravelTools(this IServiceCollection services)
     {
@@ -26,6 +27,23 @@ public static class ToolHttpClients
                 c.DefaultRequestHeaders.UserAgent.ParseAdd("TravelPlannerAgent/0.1 (learning project)");
             })
             .AddStandardResilienceHandler(ConfigureResilience);
+        services.AddHttpClient(Overpass, c =>
+            {
+                // No base address: HotelTool posts to several public instances in turn.
+                // The public Overpass servers ask clients to identify themselves.
+                c.DefaultRequestHeaders.UserAgent.ParseAdd("TravelPlannerAgent/0.1 (learning project)");
+            })
+            .AddStandardResilienceHandler(options =>
+            {
+                // Lookups run in the background (HotelTool), so a slow but working instance is worth waiting for.
+                // Failing over to the next instance beats retrying a busy one, so each gets one retry for a brief 502.
+                ConfigureResilience(options);
+                options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(35);
+                options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(40);
+                options.Retry.MaxRetryAttempts = 1;
+                // The circuit breaker must sample for at least twice the attempt timeout.
+                options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(80);
+            });
 
         services.AddSingleton<GeocodingService>();
         services.AddSingleton<WeatherTool>();

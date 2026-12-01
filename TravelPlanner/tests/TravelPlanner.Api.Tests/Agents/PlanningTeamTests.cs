@@ -21,8 +21,8 @@ public class PlanningTeamTests
         {"places":[{"name":"Amber Fort","note":"Hilltop fort"}],"guideNotes":[],"weather":["Day 1 (2026-11-20): Clear sky, 29/19°C, 0% rain"]}
         """;
 
-    // The demo hotel tool is deterministic, so tests can choose a hotel it really returns.
-    private static readonly HotelOption Hotel = new HotelTool(TestTools.Currency(new FakeHttpMessageHandler()))
+    // The planning tests' fake HTTP has no Overpass route, so the hotel tool falls back to its deterministic demo hotels.
+    private static readonly HotelOption Hotel = TestTools.Hotels(new FakeHttpMessageHandler())
         .SearchHotels("Jaipur", "INR").GetAwaiter().GetResult().Hotels[0];
 
     private static readonly string HotelPrice = Hotel.PricePerNight.ToString("0", CultureInfo.InvariantCulture);
