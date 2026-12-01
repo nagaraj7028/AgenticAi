@@ -103,6 +103,8 @@ public sealed class PlanningTeam(
         var draft = await WriteAsync(writerInput, previous: null, issues: [], steps, progress, cancellationToken);
         ItineraryDraft? lastValid = null;
         var reviewed = false;
+        IReadOnlyList<string> reviewIssues = [];
+        var warnings = new List<string>();
         for (var revisions = 0; ; revisions++)
         {
             var problem = draft is null
@@ -128,6 +130,7 @@ public sealed class PlanningTeam(
                 }
 
                 issues = review.Issues;
+                reviewIssues = review.Issues;
             }
 
             if (revisions == MaxRevisions)
@@ -135,6 +138,10 @@ public sealed class PlanningTeam(
                 // A valid plan the reviewer still dislikes is better than none; an invalid one is never shown.
                 draft = problem is null ? draft : lastValid
                     ?? throw new InvalidOperationException($"Model returned an invalid itinerary: {problem}");
+                if (problem is not null)
+                {
+                    warnings.Add($"The revision failed code validation ({problem}); showing the previous valid draft instead.");
+                }
                 break;
             }
 
@@ -143,8 +150,22 @@ public sealed class PlanningTeam(
 
         var sources = await citations.ResolveAsync(request.Destination, PlannerService.CitableTexts(draft!), cancellationToken);
         var hasForecast = weatherOffered && research?.Weather is { Count: > 0 };
-        return PlannerService.ToItinerary(
+        var itinerary = PlannerService.ToItinerary(
             draft!, request, hasForecast, [.. steps.SelectMany(s => s.ToolCalls)], sources, rememberedFacts, steps);
+        if (!itinerary.IsWithinBudget)
+        {
+            warnings.Add($"The final plan is over budget by {itinerary.TotalEstimatedCost - request.Budget:0.00} {request.Currency} " +
+                $"(total {itinerary.TotalEstimatedCost:0.00}, budget {request.Budget:0.00}). It is provided as a best-effort plan, not a budget-compliant plan.");
+        }
+        if (reviewIssues.Count > 0)
+        {
+            warnings.Add($"Reviewer feedback has not been re-verified and may remain unresolved: {string.Join("; ", reviewIssues)}");
+        }
+        foreach (var warning in warnings)
+        {
+            logger.LogWarning("Planning team warning: {Warning}", warning);
+        }
+        return itinerary with { Warnings = warnings };
     }
 
     private async Task<(List<AITool> Tools, string Rules, bool WeatherOffered)> SelectResearchToolsAsync(
@@ -272,7 +293,7 @@ public sealed class PlanningTeam(
         var (draft, _, _) = await RunAgentAsync<ItineraryDraft>(WriterInstructions, input, [], cancellationToken);
         var summary = draft is null
             ? "Returned an invalid itinerary"
-            : issues.Count > 0 ? $"Revised the {draft.Days?.Count ?? 0}-day plan ({issues.Count} issue(s) fixed)" : $"Drafted {draft.Days?.Count ?? 0} days";
+            : issues.Count > 0 ? $"Produced a revised {draft.Days?.Count ?? 0}-day draft in response to {issues.Count} feedback item(s); fixes are not yet verified" : $"Drafted {draft.Days?.Count ?? 0} days";
         steps.Add(new AgentStep(Writer, summary, [], Elapsed(started)));
         progress?.Report(new PlanProgress(Writer, draft is null ? "failed" : "done", summary));
         return draft;

@@ -54,6 +54,7 @@ export interface Itinerary {
   agentSteps: AgentStep[];
   tripId?: string | null;
   usage?: PlanUsage | null;
+  warnings?: string[] | null;
 }
 
 export interface PlanUsage {

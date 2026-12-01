@@ -27,6 +27,17 @@ export default function ItineraryView({ itinerary }: { itinerary: Itinerary }) {
         )}
       </header>
 
+      {itinerary.warnings && itinerary.warnings.length > 0 && (
+        <section className="budget over" aria-label="Plan warnings">
+          <h3>Plan warnings</h3>
+          <ul>
+            {itinerary.warnings.map((warning, i) => (
+              <li key={i}>{warning}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {itinerary.days.map((day) => (
         <section key={day.day} className="day-card">
           <h3>

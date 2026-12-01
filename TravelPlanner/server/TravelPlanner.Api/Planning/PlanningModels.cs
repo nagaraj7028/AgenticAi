@@ -87,7 +87,8 @@ public sealed record Itinerary(
     IReadOnlyList<AgentStep> AgentSteps,
     Guid? TripId = null,
     // Model calls, tokens and estimated cost of making this plan.
-    PlanUsage? Usage = null);
+    PlanUsage? Usage = null,
+    IReadOnlyList<string>? Warnings = null);
 
 public sealed record DayPlan(int Day, string Title, string Weather, IReadOnlyList<Activity> Activities, decimal DayTotal);
 

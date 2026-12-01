@@ -179,6 +179,39 @@ public class PlanningTeamTests
         Assert.Single(model.CallsTo(ReviewerKey));
         Assert.Equal("Vegetarian thali.", itinerary.Days[0].Activities[1].Description);
         Assert.Equal(["Researcher", "Logistics", "Writer", "Reviewer", "Writer"], itinerary.AgentSteps.Select(s => s.Agent));
+        Assert.Contains(itinerary.Warnings!, w => w.Contains("may remain unresolved") && w.Contains("Make lunch vegetarian"));
+        Assert.DoesNotContain("issue(s) fixed", itinerary.AgentSteps.Last().Summary);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Budget_warnings_reflect_the_final_plan_after_reviewer_feedback(bool reduced)
+    {
+        var sightseeingCost = (24800m - Hotel.PricePerNight - 800m).ToString("0", CultureInfo.InvariantCulture);
+        var overBudgetDraft = Draft.Replace("\"estimatedCost\":1000", $"\"estimatedCost\":{sightseeingCost}");
+        var model = new AgentScriptedChatClient()
+            .Route(ResearchKey, ResearchTurns())
+            .Route(LogisticsKey, LogisticsTurns())
+            .Route(WriterKey, Text(overBudgetDraft), Text(reduced ? Draft : overBudgetDraft))
+            .Route(ReviewerKey, Text("""{"approved":false,"issues":["Reduce the total cost to fit within the 20000 INR budget"]}"""));
+        var progress = new RecordingProgress();
+
+        var itinerary = await Team(model).CreatePlanAsync(Request, [], progress, CancellationToken.None);
+
+        Assert.Equal(reduced, itinerary.IsWithinBudget);
+        Assert.Single(model.CallsTo(ReviewerKey));
+        Assert.Contains(itinerary.Warnings!, w => w.Contains("Reviewer feedback has not been re-verified"));
+        if (reduced)
+        {
+            Assert.DoesNotContain(itinerary.Warnings!, w => w.Contains("over budget"));
+        }
+        else
+        {
+            Assert.Equal(24800m, itinerary.TotalEstimatedCost);
+            Assert.Contains(itinerary.Warnings!, w => w.Contains("over budget by 4800.00 INR"));
+        }
+        Assert.DoesNotContain(progress.Reports, p => p.Summary?.Contains("issue(s) fixed") == true);
     }
 
     [Fact]
@@ -209,6 +242,8 @@ public class PlanningTeamTests
         var itinerary = await Team(model).CreatePlanAsync(Request, [], null, CancellationToken.None);
 
         Assert.Equal("Amber Fort", itinerary.Days[0].Activities[0].Name);
+        Assert.Contains(itinerary.Warnings!, w => w.Contains("showing the previous valid draft"));
+        Assert.Contains(itinerary.Warnings!, w => w.Contains("may remain unresolved") && w.Contains("Add more detail"));
     }
 
     [Fact]
