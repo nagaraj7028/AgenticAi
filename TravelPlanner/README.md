@@ -6,6 +6,10 @@ Planning a trip means combining places to visit, transport, accommodation, weath
 
 > **Scope:** This is a learning prototype with production-oriented patterns, not a production-ready booking service. Hotel names and locations come from OpenStreetMap, but hotel prices are **estimates**; flights are generated **demo data**. Weather, attractions, exchange rates and travel guides come from external sources. Nothing is booked or paid for.
 
+![Trip plan for 2 days in Jaipur made by the team of agents: personalised for a vegetarian traveller, with daily weather, cited Wikivoyage sources and the agent trace](docs/images/trip-plan.png)
+
+*A 2-day Jaipur plan from the team of agents. It is personalised from a remembered preference ("Is vegetarian"), cites Wikivoyage sources, and ends with **How this plan was made**: each agent's step, time and tool calls.*
+
 ## What users can do
 
 - **Plan a trip:** provide a destination, days, travellers, budget and interests; optionally add dates and an origin. Compare team and single-agent modes.
