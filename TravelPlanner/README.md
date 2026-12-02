@@ -53,6 +53,15 @@ flowchart TD
 
 The specialists start **in parallel**. Writer and Reviewer have no tools; they work from the supplied briefs. These roles use the same configured model pipeline, not separately trained models.
 
+**Agent architecture:** a fixed workflow in C# (parallel fan-out, then a sequential pipeline), not an LLM choosing which agent runs next.
+
+| Agent | Reasoning pattern |
+|---|---|
+| Researcher, Logistics, Chat, Single agent | **ReAct** through native tool calling: decide, call a tool, read the result, repeat (up to 8 rounds). The reasoning stays inside the model rather than being written out as text. |
+| Writer + Reviewer | **Simplified Reflexion (self-refine with a critic):** code checks and the Reviewer's feedback drive one revision. No reflections are remembered for later runs. |
+
+**Chain of Thought** is only the model's own internal reasoning; no prompt asks for step-by-step reasoning. **Tree of Thoughts** and **LATS** are not used: there is no branching between alternative plans, scoring or backtracking, which keeps each plan to about 6 model calls.
+
 **Code handles arithmetic:** it calculates group costs, room counts and a hotel budget allowance, then sums activity costs for the final total. The model handles selection, explanation and judgement. Budget compliance is reported, **not guaranteed**.
 
 **Best-effort review:** the team may return a code-valid plan even when Reviewer feedback remains unresolved. Final-plan warnings show any budget excess, feedback that has not been re-verified, and fallback to an earlier draft if a revision fails validation. Producing a revision does not mean every requested fix succeeded.
